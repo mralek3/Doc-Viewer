@@ -1,12 +1,25 @@
 import { useState, useRef, useCallback, useEffect } from 'react'
 import { renderAsync } from 'docx-preview'
+import XlsxViewer from './XlsxViewer'
 import './App.css'
 
 type ViewState = 'empty' | 'loading' | 'viewing' | 'error'
+type FileType = 'docx' | 'xlsx' | null
 
 interface FileData {
   name: string
   size: number
+  type: FileType
+}
+
+const SUPPORTED_EXTENSIONS = ['.docx', '.xlsx', '.xls']
+const ACCEPT_STRING = '.docx,.xlsx,.xls,application/vnd.openxmlformats-officedocument.wordprocessingml.document,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel'
+
+function getFileType(filename: string): FileType {
+  const lower = filename.toLowerCase()
+  if (lower.endsWith('.docx')) return 'docx'
+  if (lower.endsWith('.xlsx') || lower.endsWith('.xls')) return 'xlsx'
+  return null
 }
 
 function formatFileSize(bytes: number): string {
@@ -22,13 +35,14 @@ function App() {
   const [zoom, setZoom] = useState(100)
   const [isDragOver, setIsDragOver] = useState(false)
   const [pendingBuffer, setPendingBuffer] = useState<ArrayBuffer | null>(null)
+  const [xlsxBuffer, setXlsxBuffer] = useState<ArrayBuffer | null>(null)
 
   const fileInputRef = useRef<HTMLInputElement>(null)
   const documentRef = useRef<HTMLDivElement>(null)
 
-  // Render document when buffer and ref are ready
+  // Render DOCX document when buffer and ref are ready
   useEffect(() => {
-    if (!pendingBuffer || !documentRef.current) return
+    if (!pendingBuffer || !documentRef.current || fileData?.type !== 'docx') return
 
     const container = documentRef.current
     container.innerHTML = ''
@@ -40,7 +54,7 @@ function App() {
       ignoreHeight: false,
       ignoreFonts: false,
       breakPages: true,
-      ignoreLastRenderedPageBreak: true,
+      ignoreLastRenderedPageBreak: false,
       experimental: false,
       trimXmlDeclaration: true,
       renderHeaders: true,
@@ -62,21 +76,27 @@ function App() {
         )
         setPendingBuffer(null)
       })
-  }, [pendingBuffer])
+  }, [pendingBuffer, fileData?.type])
 
   const processFile = useCallback(async (file: File) => {
-    if (!file.name.toLowerCase().endsWith('.docx')) {
+    const type = getFileType(file.name)
+    if (!type) {
       setViewState('error')
-      setErrorMessage('Пожалуйста, выберите файл формата .docx')
+      setErrorMessage(`Неподдерживаемый формат файла. Поддерживаются: ${SUPPORTED_EXTENSIONS.join(', ')}`)
       return
     }
 
     setViewState('loading')
-    setFileData({ name: file.name, size: file.size })
+    setFileData({ name: file.name, size: file.size, type })
+    setXlsxBuffer(null)
 
     try {
       const buffer = await file.arrayBuffer()
-      setPendingBuffer(buffer)
+      if (type === 'docx') {
+        setPendingBuffer(buffer)
+      } else {
+        setXlsxBuffer(buffer)
+      }
     } catch (err) {
       console.error('Error reading file:', err)
       setViewState('error')
@@ -125,10 +145,28 @@ function App() {
     setErrorMessage('')
     setZoom(100)
     setPendingBuffer(null)
+    setXlsxBuffer(null)
     if (documentRef.current) documentRef.current.innerHTML = ''
   }
 
+  const handleXlsxReady = useCallback(() => {
+    setViewState('viewing')
+  }, [])
+
+  const handleXlsxError = useCallback((message: string) => {
+    setViewState('error')
+    setErrorMessage(message)
+    setXlsxBuffer(null)
+  }, [])
+
   const showDocumentArea = viewState === 'viewing' || viewState === 'loading'
+  const isXlsx = fileData?.type === 'xlsx'
+  const isDocx = fileData?.type === 'docx'
+
+  // File icon based on type
+  const fileIconColor = isXlsx
+    ? { bg: 'rgba(52, 211, 153, 0.15)', color: '#34d399' }
+    : { bg: 'rgba(59, 130, 246, 0.15)', color: '#60a5fa' }
 
   return (
     <div className="app">
@@ -136,7 +174,7 @@ function App() {
       <input
         ref={fileInputRef}
         type="file"
-        accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
+        accept={ACCEPT_STRING}
         onChange={handleFileChange}
         style={{ display: 'none' }}
         id="file-input"
@@ -155,7 +193,7 @@ function App() {
             </svg>
           </div>
           <div>
-            <div className="header-title">DOCX Viewer</div>
+            <div className="header-title">Doc Viewer</div>
             <div className="header-subtitle">Просмотр документов</div>
           </div>
         </div>
@@ -190,9 +228,9 @@ function App() {
                 <polyline points="10 9 9 9 8 9" />
               </svg>
             </div>
-            <h1 className="empty-state-title">Просмотр документов DOCX</h1>
+            <h1 className="empty-state-title">Просмотр документов</h1>
             <p className="empty-state-description">
-              Откройте файл Word (.docx), чтобы просмотреть его содержимое прямо в браузере.
+              Откройте файл Word (.docx) или Excel (.xlsx), чтобы просмотреть его содержимое прямо в браузере.
               Перетащите файл в зону ниже или нажмите кнопку.
             </p>
 
@@ -212,7 +250,7 @@ function App() {
               <p className="drop-zone-text">
                 Перетащите файл сюда или <strong>нажмите для выбора</strong>
               </p>
-              <p className="drop-zone-hint">Поддерживаются файлы формата .docx</p>
+              <p className="drop-zone-hint">Поддерживаются форматы .docx и .xlsx</p>
             </div>
           </div>
         )}
@@ -251,11 +289,21 @@ function App() {
             <div className="toolbar">
               <div className="toolbar-left">
                 <div className="file-info">
-                  <div className="file-icon">
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                      <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
-                      <polyline points="14 2 14 8 20 8" />
-                    </svg>
+                  <div className="file-icon" style={{ background: fileIconColor.bg, color: fileIconColor.color }}>
+                    {isXlsx ? (
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <rect x="3" y="3" width="18" height="18" rx="2" />
+                        <line x1="3" y1="9" x2="21" y2="9" />
+                        <line x1="3" y1="15" x2="21" y2="15" />
+                        <line x1="9" y1="3" x2="9" y2="21" />
+                        <line x1="15" y1="3" x2="15" y2="21" />
+                      </svg>
+                    ) : (
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+                        <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z" />
+                        <polyline points="14 2 14 8 20 8" />
+                      </svg>
+                    )}
                   </div>
                   <div>
                     <div className="file-name" title={fileData?.name}>
@@ -269,37 +317,39 @@ function App() {
               </div>
 
               <div className="toolbar-right">
-                <div className="zoom-controls">
-                  <button
-                    className="zoom-btn"
-                    onClick={handleZoomOut}
-                    title="Уменьшить"
-                    id="zoom-out-btn"
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <line x1="5" y1="12" x2="19" y2="12" />
-                    </svg>
-                  </button>
-                  <button
-                    className="zoom-level"
-                    onClick={handleZoomReset}
-                    title="Сбросить масштаб"
-                    style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}
-                  >
-                    {zoom}%
-                  </button>
-                  <button
-                    className="zoom-btn"
-                    onClick={handleZoomIn}
-                    title="Увеличить"
-                    id="zoom-in-btn"
-                  >
-                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
-                      <line x1="12" y1="5" x2="12" y2="19" />
-                      <line x1="5" y1="12" x2="19" y2="12" />
-                    </svg>
-                  </button>
-                </div>
+                {isDocx && (
+                  <div className="zoom-controls">
+                    <button
+                      className="zoom-btn"
+                      onClick={handleZoomOut}
+                      title="Уменьшить"
+                      id="zoom-out-btn"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                      </svg>
+                    </button>
+                    <button
+                      className="zoom-level"
+                      onClick={handleZoomReset}
+                      title="Сбросить масштаб"
+                      style={{ background: 'none', border: 'none', cursor: 'pointer', fontFamily: 'inherit' }}
+                    >
+                      {zoom}%
+                    </button>
+                    <button
+                      className="zoom-btn"
+                      onClick={handleZoomIn}
+                      title="Увеличить"
+                      id="zoom-in-btn"
+                    >
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2">
+                        <line x1="12" y1="5" x2="12" y2="19" />
+                        <line x1="5" y1="12" x2="19" y2="12" />
+                      </svg>
+                    </button>
+                  </div>
+                )}
 
                 <button
                   className="btn btn-ghost"
@@ -315,22 +365,35 @@ function App() {
               </div>
             </div>
 
-            {/* Document content or loading overlay */}
-            <div className="document-wrapper">
+            {/* Content area */}
+            <div className={`document-wrapper ${isXlsx ? 'xlsx-mode' : ''}`}>
               {viewState === 'loading' && (
                 <div className="loading-overlay">
                   <div className="loading-spinner" />
                   <span className="loading-text">Загрузка документа...</span>
                 </div>
               )}
-              <div
-                className="document-content"
-                ref={documentRef}
-                style={{
-                  transform: `scale(${zoom / 100})`,
-                  opacity: viewState === 'loading' ? 0 : 1,
-                }}
-              />
+
+              {/* DOCX content */}
+              {isDocx && (
+                <div
+                  className="document-content"
+                  ref={documentRef}
+                  style={{
+                    transform: `scale(${zoom / 100})`,
+                    opacity: viewState === 'loading' ? 0 : 1,
+                  }}
+                />
+              )}
+
+              {/* XLSX content */}
+              {isXlsx && xlsxBuffer && (
+                <XlsxViewer
+                  buffer={xlsxBuffer}
+                  onReady={handleXlsxReady}
+                  onError={handleXlsxError}
+                />
+              )}
             </div>
           </div>
         )}

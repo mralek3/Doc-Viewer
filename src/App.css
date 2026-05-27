@@ -522,7 +522,148 @@
   line-height: 1.5;
 }
 
-/* ===== Responsive ===== */
+/* ===== XLSX Viewer ===== */
+.document-wrapper.xlsx-mode {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: stretch;
+  padding: 0;
+  scrollbar-gutter: auto;
+  overflow: hidden;
+}
+
+.xlsx-viewer {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  overflow: hidden;
+}
+
+/* Sheet Tabs */
+.sheet-tabs {
+  display: flex;
+  gap: 1px;
+  padding: var(--space-2) var(--space-4);
+  background: rgba(18, 18, 26, 0.6);
+  border-bottom: 1px solid var(--color-border);
+  overflow-x: auto;
+  flex-shrink: 0;
+}
+
+.sheet-tabs::-webkit-scrollbar {
+  height: 3px;
+}
+
+.sheet-tab {
+  padding: var(--space-2) var(--space-4);
+  background: var(--color-bg-glass);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0;
+  color: var(--color-text-secondary);
+  font-family: var(--font-family);
+  font-size: var(--font-size-xs);
+  font-weight: 500;
+  cursor: pointer;
+  transition: all var(--transition-fast);
+  white-space: nowrap;
+}
+
+.sheet-tab:hover {
+  background: var(--color-bg-glass-hover);
+  color: var(--color-text-primary);
+}
+
+.sheet-tab.active {
+  background: rgba(52, 211, 153, 0.12);
+  border-color: rgba(52, 211, 153, 0.3);
+  color: #34d399;
+}
+
+/* Table Wrapper */
+.xlsx-table-wrapper {
+  flex: 1;
+  overflow: auto;
+}
+
+/* Table */
+.xlsx-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: var(--font-size-sm);
+  line-height: 1.4;
+}
+
+.xlsx-table th,
+.xlsx-table td {
+  padding: var(--space-2) var(--space-3);
+  border: 1px solid var(--color-border);
+  text-align: left;
+  white-space: nowrap;
+  max-width: 400px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.xlsx-table thead {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+
+.xlsx-table th {
+  background: var(--color-bg-tertiary);
+  color: var(--color-text-primary);
+  font-weight: 600;
+  border-bottom: 2px solid rgba(52, 211, 153, 0.25);
+}
+
+.xlsx-table td {
+  background: var(--color-bg-secondary);
+  color: var(--color-text-primary);
+}
+
+.xlsx-table tbody tr:nth-child(even) td {
+  background: rgba(255, 255, 255, 0.02);
+}
+
+.xlsx-table tbody tr:hover td {
+  background: rgba(52, 211, 153, 0.06);
+}
+
+/* Row numbers */
+.xlsx-row-number {
+  color: var(--color-text-tertiary) !important;
+  font-size: var(--font-size-xs) !important;
+  text-align: center !important;
+  width: 48px;
+  min-width: 48px;
+  max-width: 48px !important;
+  background: var(--color-bg-tertiary) !important;
+  font-weight: 500 !important;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+
+.xlsx-table thead .xlsx-row-number {
+  z-index: 3;
+}
+
+/* Empty sheet */
+.xlsx-empty-sheet {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--color-text-tertiary);
+  font-size: var(--font-size-base);
+  padding: var(--space-16);
+}
+
+
 @media (max-width: 768px) {
   .header {
     padding: var(--space-3) var(--space-4);
